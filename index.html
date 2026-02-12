@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Safari 错误页面生成器</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --panel-bg: #f5f5f7;
+            --border-color: #d2d2d7;
+            --accent-color: #0071e3;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            background-color: #fff;
+        }
+
+        /* 左侧控制面板 */
+        .controls {
+            width: 350px;
+            background: var(--panel-bg);
+            border-right: 1px solid var(--border-color);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            overflow-y: auto;
+        }
+
+        h2 { font-size: 18px; margin-bottom: 10px; }
+        .input-group { display: flex; flex-direction: column; gap: 5px; }
+        label { font-size: 12px; color: #6e6e73; font-weight: bold; }
+        input, textarea {
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        textarea { height: 80px; resize: vertical; }
+
+        .btn-group { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+        button {
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: opacity 0.2s;
+        }
+        .btn-primary { background: var(--accent-color); color: white; }
+        .btn-secondary { background: #e8e8ed; color: #1d1d1f; }
+        button:hover { opacity: 0.8; }
+
+        /* 右侧预览区域 */
+        .preview-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #888;
+            padding: 40px;
+            align-items: center;
+            overflow: auto;
+        }
+
+        .preview-label { color: white; margin-bottom: 10px; font-size: 14px; }
+
+        /* 模拟 Safari 样式 (基于你提供的源码) */
+        #safari-mockup {
+            width: 100%;
+            max-width: 800px;
+            min-height: 500px;
+            background: rgb(246, 246, 246);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            user-select: none;
+            position: relative;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+
+        .safari-content {
+            min-width: 320px;
+            max-width: 580px;
+            width: 80%;
+        }
+
+        .error-title {
+            font-size: 28px;
+            font-weight: 700;
+            line-height: 34px;
+            margin: 0 auto;
+            color: rgb(133, 133, 133);
+        }
+
+        .error-message {
+            font-size: 13px;
+            line-height: 18px;
+            padding: 15px 24px;
+            color: rgb(133, 133, 133);
+            word-wrap: break-word;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            /* 预览内部强制亮色或随系统，这里我们提供一个暗色切换选项 */
+            .dark-mode #safari-mockup { background: rgb(30, 30, 30); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <h2>Safari 错误生成器</h2>
+        
+        <div class="input-group">
+            <label>标题</label>
+            <input type="text" id="in-title" value="Safari浏览器无法打开页面">
+        </div>
+
+        <div class="input-group">
+            <label>URL</label>
+            <input type="text" id="in-url" value="https://launcher.bloret.net">
+        </div>
+
+        <div class="input-group">
+            <label>服务器地址</label>
+            <input type="text" id="in-server" value="launcher.bloret.net">
+        </div>
+
+        <div class="input-group">
+            <label>错误描述模板 (使用 {url} 和 {server})</label>
+            <textarea id="in-msg">Safari浏览器无法打开页面“{url}”，因为无法与服务器“{server}”建立安全连接。</textarea>
+        </div>
+
+        <div class="btn-group">
+            <button class="btn-primary" onclick="exportPNG()">导出为 PNG 图片</button>
+            <button class="btn-secondary" onclick="exportHTML()">导出为 HTML 文件</button>
+        </div>
+        
+        <p style="font-size: 11px; color: #86868b; margin-top: 20px;">
+            提示：该工具生成的页面仅用于 UI 演示或测试。
+        </p>
+    </div>
+
+    <div class="preview-container">
+        <div class="preview-label">实时预览 (800px 宽度)</div>
+        <div id="safari-mockup">
+            <div class="safari-content">
+                <p class="error-title" id="view-title">Safari浏览器无法打开页面</p>
+                <p class="error-message" id="view-msg"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const inTitle = document.getElementById('in-title');
+        const inUrl = document.getElementById('in-url');
+        const inServer = document.getElementById('in-server');
+        const inMsg = document.getElementById('in-msg');
+
+        const viewTitle = document.getElementById('view-title');
+        const viewMsg = document.getElementById('view-msg');
+
+        function updatePreview() {
+            viewTitle.innerText = inTitle.value;
+            let msg = inMsg.value
+                .replace(/{url}/g, inUrl.value)
+                .replace(/{server}/g, inServer.value);
+            viewMsg.innerText = msg;
+        }
+
+        [inTitle, inUrl, inServer, inMsg].forEach(el => {
+            el.addEventListener('input', updatePreview);
+        });
+
+        function exportHTML() {
+            const htmlContent = `
+<html>
+<head>
+    <meta charset="utf-8" />
+    <style>
+        :root { color-scheme: light dark; --background-color: rgb(246, 246, 246); --text-color: rgb(133, 133, 133); }
+        @media (prefers-color-scheme: dark) { :root { --background-color: rgb(30, 30, 30); } }
+        body { background: var(--background-color); text-align: center; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; font-family: -apple-system, sans-serif; }
+        .content { max-width: 580px; width: 50%; }
+        .title { font-size: 28px; font-weight: 700; color: var(--text-color); margin-bottom: 10px; }
+        .message { font-size: 13px; color: var(--text-color); line-height: 1.4; }
+    </style>
+    <title>${inTitle.value}</title>
+</head>
+<body>
+    <div class="content">
+        <p class="title">${viewTitle.innerText}</p>
+        <p class="message">${viewMsg.innerText}</p>
+    </div>
+</body>
+</html>`;
+            const blob = new Blob([htmlContent], { type: 'text/html' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'safari_error.html';
+            link.click();
+        }
+
+        async function exportPNG() {
+            const element = document.getElementById('safari-mockup');
+            const canvas = await html2canvas(element, {
+                scale: 2, // 高清导出
+                backgroundColor: null
+            });
+            const link = document.createElement('a');
+            link.download = 'safari_error.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        // 初始化
+        updatePreview();
+    </script>
+</body>
+</html>
